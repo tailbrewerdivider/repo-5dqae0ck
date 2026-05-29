@@ -1,0 +1,319 @@
+---
+title: Building Modern Web Apps with Next.js
+description: A comprehensive guide to building modern, performant web applications using Next.js, React Server Components, and the App Router.
+image: /images/blog/blog-post-1.jpg
+date: "2023-04-15"
+authors:
+  - shadcn
+---
+
+Building modern web applications requires a deep understanding of the tools and patterns available in today's ecosystem. In this post, we'll explore how to leverage **Next.js**, **React Server Components**, and the new **App Router** to build fast, scalable applications.
+
+## Getting Started
+
+Before diving into the code, make sure you have [Node.js](https://nodejs.org/) installed. Then create a new Next.js project:
+
+```bash
+npx create-next-app@latest my-app --typescript --tailwind --app
+cd my-app
+```
+
+This sets up a project with TypeScript, Tailwind CSS, and the new App Router enabled by default.
+
+### Project Structure
+
+A well-organized project structure is critical for maintainability. Here's a recommended layout:
+
+```
+my-app/
+├── app/
+│   ├── layout.tsx
+│   ├── page.tsx
+│   └── (routes)/
+│       ├── blog/
+│       │   ├── page.tsx
+│       │   └── [slug]/
+│       │       └── page.tsx
+│       └── about/
+│           └── page.tsx
+├── components/
+│   ├── ui/
+│   └── shared/
+├── lib/
+│   └── utils.ts
+└── styles/
+    └── globals.css
+```
+
+## Server Components
+
+React Server Components are one of the most exciting features in modern React. They allow you to render components on the server, reducing the JavaScript bundle sent to the client.
+
+### Why Server Components?
+
+Server Components offer several advantages:
+
+- **Reduced bundle size** — Server-only code is never sent to the browser.
+- **Direct backend access** — Query databases and access file systems directly.
+- **Automatic code splitting** — Each component is its own code split point.
+- **Streaming** — Progressively render UI as data becomes available.
+
+### Writing Your First Server Component
+
+By default, all components in the `app/` directory are Server Components:
+
+```tsx
+// app/posts/page.tsx
+import { db } from "@/lib/db"
+
+export default async function PostsPage() {
+  const posts = await db.post.findMany({
+    orderBy: { createdAt: "desc" },
+  })
+
+  return (
+    <div className="container py-10">
+      <h1 className="text-4xl font-bold">All Posts</h1>
+      <div className="mt-8 grid gap-6">
+        {posts.map((post) => (
+          <article key={post.id} className="rounded-lg border p-6">
+            <h2 className="text-2xl font-semibold">{post.title}</h2>
+            <p className="mt-2 text-muted-foreground">
+              {post.description}
+            </p>
+          </article>
+        ))}
+      </div>
+    </div>
+  )
+}
+```
+
+## Data Fetching Patterns
+
+Next.js 13+ introduces powerful data fetching patterns that work seamlessly with Server Components.
+
+### Static Data
+
+For data that doesn't change often, you can fetch at build time:
+
+```typescript
+async function getStaticPosts() {
+  const res = await fetch("https://api.example.com/posts", {
+    cache: "force-cache", // default behavior
+  })
+  return res.json()
+}
+```
+
+### Dynamic Data
+
+For data that changes frequently, opt out of caching:
+
+```typescript
+async function getDynamicPosts() {
+  const res = await fetch("https://api.example.com/posts", {
+    cache: "no-store",
+  })
+  return res.json()
+}
+```
+
+### Revalidation
+
+For a balance between static and dynamic, use time-based revalidation:
+
+```typescript
+async function getRevalidatedPosts() {
+  const res = await fetch("https://api.example.com/posts", {
+    next: { revalidate: 3600 }, // revalidate every hour
+  })
+  return res.json()
+}
+```
+
+## Styling with Tailwind CSS
+
+Tailwind CSS pairs exceptionally well with component-based architectures. Combined with a utility library like `class-variance-authority`, you can build flexible, reusable components.
+
+### Creating a Button Component
+
+Here's how to build a versatile button component:
+
+```tsx
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "@/lib/utils"
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        outline: "border border-input hover:bg-accent hover:text-accent-foreground",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+      },
+      size: {
+        default: "h-10 px-4 py-2",
+        sm: "h-9 rounded-md px-3",
+        lg: "h-11 rounded-md px-8",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
+
+interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {}
+
+export function Button({ className, variant, size, ...props }: ButtonProps) {
+  return (
+    <button
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
+  )
+}
+```
+
+## Routing and Navigation
+
+The App Router introduces a file-system based routing approach using the `app/` directory.
+
+### Layouts
+
+Layouts wrap pages and preserve state across navigations:
+
+```tsx
+// app/dashboard/layout.tsx
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex min-h-screen">
+      <aside className="w-64 border-r">
+        <nav className="p-4">
+          <ul className="space-y-2">
+            <li><a href="/dashboard">Overview</a></li>
+            <li><a href="/dashboard/settings">Settings</a></li>
+            <li><a href="/dashboard/billing">Billing</a></li>
+          </ul>
+        </nav>
+      </aside>
+      <main className="flex-1 p-8">{children}</main>
+    </div>
+  )
+}
+```
+
+### Route Groups
+
+Use parentheses to organize routes without affecting the URL:
+
+```
+app/
+├── (marketing)/
+│   ├── page.tsx        → /
+│   └── about/page.tsx  → /about
+├── (dashboard)/
+│   └── dashboard/
+│       └── page.tsx    → /dashboard
+```
+
+## Performance Optimization
+
+Performance is a first-class concern in modern web applications. Here are key strategies:
+
+### Image Optimization
+
+Use the `next/image` component for automatic optimization:
+
+```tsx
+import Image from "next/image"
+
+export function Avatar({ src, alt }: { src: string; alt: string }) {
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={40}
+      height={40}
+      className="rounded-full"
+      priority
+    />
+  )
+}
+```
+
+### Font Optimization
+
+Next.js automatically optimizes fonts with `next/font`:
+
+```tsx
+import { Inter } from "next/font/google"
+
+const inter = Inter({ subsets: ["latin"] })
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <html lang="en">
+      <body className={inter.className}>{children}</body>
+    </html>
+  )
+}
+```
+
+## Deployment
+
+Deploying a Next.js application is straightforward with platforms like Vercel:
+
+```bash
+# Install the Vercel CLI
+npm i -g vercel
+
+# Deploy
+vercel
+```
+
+Alternatively, you can deploy with Docker:
+
+```dockerfile
+FROM node:18-alpine AS base
+
+FROM base AS deps
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN corepack enable && pnpm build
+
+FROM base AS runner
+WORKDIR /app
+ENV NODE_ENV production
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+## Conclusion
+
+Next.js continues to push the boundaries of what's possible with web development. By combining Server Components, the App Router, and modern tooling like Tailwind CSS, you can build applications that are both developer-friendly and performant.
+
+The patterns covered in this guide should give you a solid foundation for building your next project. Stay tuned for more in-depth tutorials on specific topics like authentication, database integration, and testing.
